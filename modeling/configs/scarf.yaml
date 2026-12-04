@@ -1,0 +1,30 @@
+# SCARF contrastive pretraining + classifier. Read by modeling/src/scarf.py.
+# Fixed from the SCARF paper (Bahri et al., ICLR 2022), scaled down for ~725 training rows.
+# Not tuned on our labels; only scarf_cv.py's sensitivity check varies corruption_rate.
+encoder:
+  hidden: [128, 128]      # f: D -> 128 -> 128 -> latent
+  latent: 64
+  dropout: 0.0
+  activation: relu
+projection:
+  hidden: [64]            # g: latent -> 64 -> proj_dim (used only in pretraining)
+  proj_dim: 64
+pretrain:
+  epochs: 300
+  batch_size: 128         # drop the last incomplete batch; if n < batch_size use one batch of n
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  corruption_rate: 0.6    # fraction of feature GROUPS replaced per row (paper default)
+  temperature: 1.0        # InfoNCE temperature (paper default)
+probe:
+  C: 1.0                  # balanced multinomial logistic regression on the frozen embedding
+finetune:
+  head_hidden: 32
+  dropout: 0.1
+  epochs: 200
+  lr: 5.0e-4
+  weight_decay: 1.0e-3
+  batch_size: 64
+  patience: 20
+  inner_val_frac: 0.2     # stratified inner split of the TRAINING fold, for early stopping only
+device: cpu               # small model; cpu keeps runs deterministic

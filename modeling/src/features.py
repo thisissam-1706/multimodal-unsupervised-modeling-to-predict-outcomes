@@ -111,6 +111,15 @@ class Featurizer:
         num += list(spec.get("scores", [])) + list(spec.get("numeric_survey", []))
         num += [e for e in spec.get("engineered", []) if e != "whr_filled"]
         cat += list(spec.get("onehot", []))
+        # Optional `exclude: [col, ...]` drops named columns (used for ablations). Sets without
+        # the key are untouched; an unknown name raises rather than silently doing nothing.
+        exclude = set(spec.get("exclude", []))
+        unknown = exclude - set(num) - set(cat)
+        if unknown:
+            raise KeyError(f"exclude names not in feature set {name!r}: {sorted(unknown)}")
+        if exclude:
+            num = [c for c in num if c not in exclude]
+            cat = [c for c in cat if c not in exclude]
         self.numeric, self.categorical = num, cat
         self.pre_: Preprocessor | None = None
         self.indicator_cols_: list[str] | None = None

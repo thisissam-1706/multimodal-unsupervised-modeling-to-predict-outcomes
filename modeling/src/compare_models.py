@@ -7,6 +7,7 @@ logreg C=1 on A_clinical. Only train+val rows are used (cv.load_dev).
 """
 from __future__ import annotations
 
+import importlib.util
 import sys
 import warnings
 from pathlib import Path
@@ -30,7 +31,18 @@ GRID = (
     + [(f"ordinal_logit_C{C:g}", M.ordinal_logit(C), "linear", SETS) for C in (0.1, 1.0)]
     + [(f"hgb_monotone_d{d}", M.hgb_monotone(d), "tree", SETS) for d in (2, 3)]
     + [("hgb_ordinal_free_d3", M.hgb_ordinal_free(3), "tree", SETS)]
+    # SCARF contrastive pretraining (configs/scarf.yaml, fixed); see reports/scarf_cv.md
+    + [("scarf_probe", M.scarf_probe(), "linear", SETS),
+       ("scarf_finetune", M.scarf_finetune(True), "linear", SETS),
+       ("nopretrain_finetune", M.scarf_finetune(False), "linear", SETS)]
 )
+# TabPFN (local package, v2 weights) only when installed (modeling/requirements-tabpfn.txt), so this
+# module still works without it. Library defaults, nothing tuned; see reports/tabpfn_cv.md.
+if importlib.util.find_spec("tabpfn") is not None:
+    GRID = GRID + [
+        ("tabpfn", M.tabpfn(balance=False), "tree", SETS),
+        ("tabpfn_bal", M.tabpfn(balance=True), "tree", SETS),
+    ]
 
 
 def run(seeds=(0, 1, 2), n_splits=5):

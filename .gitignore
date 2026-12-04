@@ -7,3 +7,4 @@ handoff/v*/
 *.pkl
 *.parquet
 .venv/
+Claude outputs/

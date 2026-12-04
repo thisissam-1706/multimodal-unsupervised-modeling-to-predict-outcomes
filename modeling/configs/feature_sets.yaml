@@ -39,3 +39,8 @@ sets:
     description: A + ratios from existing fields (whr filled from waist/hip where missing)
     clinical: true
     engineered: [tg_hdl_ratio, non_hdl, bun_creatinine_ratio, sys_bp_mean, dia_bp_mean, whr_filled]
+  # Ablation only (reported, never used for selection): how much of the signal is HbA1c/glucose.
+  A_no_glycemic:
+    description: A_clinical without hba1c and glucose (glycemic ablation)
+    clinical: true
+    exclude: [hba1c, glucose]

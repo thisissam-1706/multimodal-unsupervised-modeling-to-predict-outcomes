@@ -205,3 +205,73 @@ class LogReg(_Base):
 
 def logreg(C=1.0):
     return lambda seed: LogReg(C=C, seed=seed)
+
+
+# --------------------------------------------------------------------- TabPFN
+class TabPFN(_Base):
+    """Pretrained tabular transformer (in-context learning). Local package only, never the
+    hosted client: participant data must not leave the machine. Expects
+    features.Featurizer(mode="tree") input (raw numerics with NaN, one-hot categoricals).
+    `fit` stores the training rows as context; no class weights are possible, so imbalance is
+    handled by `balance` (TabPFN's own `balance_probabilities`, available in the installed
+    version, which re-weights the output by the context's class counts) or not at all.
+
+    model_version: TabPFN weights to use. "v2" (Prior Labs License 1.1, Apache 2.0 + attribution,
+    no login) is the default; newer versions need a licence acceptance on priorlabs.ai.
+    n_estimators=None keeps the library default; device="auto" -> "cuda" if available else "cpu".
+    """
+
+    def __init__(self, balance=False, n_estimators=None, device="auto", seed=0, model_version="v2"):
+        self.balance, self.n_estimators, self.device = balance, n_estimators, device
+        self.seed, self.model_version = seed, model_version
+
+    def _device(self) -> str:
+        if self.device != "auto":
+            return self.device
+        import torch
+        return "cuda" if torch.cuda.is_available() else "cpu"
+
+    def fit(self, X, y):
+        y = np.asarray(y).astype(int)
+        missing = sorted(set(CLASSES.tolist()) - set(np.unique(y).tolist()))
+        if missing:
+            raise ValueError(f"TabPFN needs all {N_CLASSES} classes in the fit labels; missing {missing}")
+        try:
+            from tabpfn import TabPFNClassifier
+            from tabpfn.constants import ModelVersion
+        except ImportError as e:
+            raise ImportError("tabpfn is not installed: pip install -r modeling/requirements-tabpfn.txt "
+                              "(the local package; never tabpfn-client)") from e
+        kw = dict(random_state=self.seed, device=self._device(), balance_probabilities=self.balance)
+        if self.n_estimators is not None:
+            kw["n_estimators"] = self.n_estimators
+        self.clf_ = TabPFNClassifier.create_default_for_version(ModelVersion(self.model_version), **kw)
+        self.clf_.fit(np.asarray(X, dtype=np.float32), y)
+        return self
+
+    def predict_proba(self, X):
+        raw = self.clf_.predict_proba(np.asarray(X, dtype=np.float32))
+        p = _aligned(np.asarray(raw, dtype=np.float64), self.clf_.classes_)
+        return p / p.sum(axis=1, keepdims=True)
+
+
+def tabpfn(balance=False, n_estimators=None, device="auto", model_version="v2"):
+    return lambda seed: TabPFN(balance=balance, n_estimators=n_estimators, device=device, seed=seed,
+                               model_version=model_version)
+
+
+# ---------------------------------------------------------------------- SCARF
+# Contrastive pretraining (modeling/src/scarf.py, config configs/scarf.yaml). Expects
+# features.Featurizer(mode="linear") input. `scarf` is imported lazily (it imports train/ae).
+def scarf_probe(corruption_rate=None):
+    def make(seed):
+        from scarf import ScarfClassifier
+        return ScarfClassifier(mode="probe", pretrain=True, corruption_rate=corruption_rate, seed=seed)
+    return make
+
+
+def scarf_finetune(pretrain=True):
+    def make(seed):
+        from scarf import ScarfClassifier
+        return ScarfClassifier(mode="finetune", pretrain=pretrain, seed=seed)
+    return make
