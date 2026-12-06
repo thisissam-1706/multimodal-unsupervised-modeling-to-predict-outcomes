@@ -1,0 +1,15 @@
+torch
+timm
+pydicom
+pylibjpeg
+pylibjpeg-libjpeg
+pylibjpeg-openjpeg
+huggingface_hub
+numpy
+pandas
+scikit-learn
+scipy
+matplotlib
+pyyaml
+pyarrow
+tabulate

@@ -1,0 +1,7 @@
+# outputs are derived from participant data: ignore everything except the .md result summaries
+outputs/*
+!outputs/
+!outputs/*.md
+!outputs/results/
+outputs/results/*
+!outputs/results/*.md

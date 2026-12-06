@@ -1,0 +1,62 @@
+# Fused representation (onh, OCT variant `projected`, n = 13; exploratory)
+
+E7: Jaccard overlap of 3-nearest-neighbour sets, fused vs single-modality space (chance = random neighbours). E8: do people of the same `study_group` sit closer together (LOPO kNN balanced accuracy; label-permutation chance and p, 10000 permutations). This is NOT a classifier result. w was not selected on results; all values shown. `glycemic=False` removes HbA1c and glucose from the patient side.
+
+| eval                   | glycemic   | space     |      w |   k | metric             |   value |   chance |      p |   n |
+|:-----------------------|:-----------|:----------|-------:|----:|:-------------------|--------:|---------:|-------:|----:|
+| E8_group_consistency   | True       | patient   | nan    |   1 | balanced_acc       |  0.2778 |   0.2776 | 0.4953 |  13 |
+| E8_group_consistency   | True       | patient   | nan    |   3 | balanced_acc       |  0.1944 |   0.2605 | 0.6624 |  13 |
+| E8_group_consistency   | True       | oct       | nan    |   1 | balanced_acc       |  0.1667 |   0.2773 | 0.7843 |  13 |
+| E8_group_consistency   | True       | oct       | nan    |   3 | balanced_acc       |  0.1667 |   0.2611 | 0.788  |  13 |
+| E8_group_consistency   | True       | fused     |   0.25 |   1 | balanced_acc       |  0.1667 |   0.277  | 0.7822 |  13 |
+| E8_group_consistency   | True       | fused     |   0.25 |   3 | balanced_acc       |  0.1667 |   0.261  | 0.7825 |  13 |
+| E7_neighbour_agreement | True       | fused     |   0.25 |   3 | jaccard_vs_patient |  0.2231 |   0.1636 | 0.122  |  13 |
+| E7_neighbour_agreement | True       | fused     |   0.25 |   3 | jaccard_vs_oct     |  0.8846 |   0.164  | 0.0001 |  13 |
+| E8_group_consistency   | True       | fused_cca |   0.25 |   1 | balanced_acc       |  0.0556 |   0.2786 | 0.9974 |  13 |
+| E8_group_consistency   | True       | fused_cca |   0.25 |   3 | balanced_acc       |  0.0556 |   0.2612 | 0.9903 |  13 |
+| E7_neighbour_agreement | True       | fused_cca |   0.25 |   3 | jaccard_vs_patient |  0.1692 |   0.1647 | 0.473  |  13 |
+| E7_neighbour_agreement | True       | fused_cca |   0.25 |   3 | jaccard_vs_oct     |  0.5308 |   0.1642 | 0.0001 |  13 |
+| E8_group_consistency   | True       | fused     |   0.5  |   1 | balanced_acc       |  0.0556 |   0.2772 | 0.9666 |  13 |
+| E8_group_consistency   | True       | fused     |   0.5  |   3 | balanced_acc       |  0.0556 |   0.2638 | 0.9779 |  13 |
+| E7_neighbour_agreement | True       | fused     |   0.5  |   3 | jaccard_vs_patient |  0.4231 |   0.1642 | 0.0001 |  13 |
+| E7_neighbour_agreement | True       | fused     |   0.5  |   3 | jaccard_vs_oct     |  0.5846 |   0.1641 | 0.0001 |  13 |
+| E8_group_consistency   | True       | fused_cca |   0.5  |   1 | balanced_acc       |  0.2222 |   0.2775 | 0.6808 |  13 |
+| E8_group_consistency   | True       | fused_cca |   0.5  |   3 | balanced_acc       |  0.3056 |   0.259  | 0.3742 |  13 |
+| E7_neighbour_agreement | True       | fused_cca |   0.5  |   3 | jaccard_vs_patient |  0.3    |   0.1645 | 0.0062 |  13 |
+| E7_neighbour_agreement | True       | fused_cca |   0.5  |   3 | jaccard_vs_oct     |  0.3231 |   0.1637 | 0.0019 |  13 |
+| E8_group_consistency   | True       | fused     |   0.75 |   1 | balanced_acc       |  0.2778 |   0.2776 | 0.4929 |  13 |
+| E8_group_consistency   | True       | fused     |   0.75 |   3 | balanced_acc       |  0.1111 |   0.2615 | 0.8983 |  13 |
+| E7_neighbour_agreement | True       | fused     |   0.75 |   3 | jaccard_vs_patient |  0.7692 |   0.1637 | 0.0001 |  13 |
+| E7_neighbour_agreement | True       | fused     |   0.75 |   3 | jaccard_vs_oct     |  0.2692 |   0.1646 | 0.0206 |  13 |
+| E8_group_consistency   | True       | fused_cca |   0.75 |   1 | balanced_acc       |  0.4722 |   0.2801 | 0.0855 |  13 |
+| E8_group_consistency   | True       | fused_cca |   0.75 |   3 | balanced_acc       |  0.1111 |   0.2628 | 0.9203 |  13 |
+| E7_neighbour_agreement | True       | fused_cca |   0.75 |   3 | jaccard_vs_patient |  0.4846 |   0.1641 | 0.0001 |  13 |
+| E7_neighbour_agreement | True       | fused_cca |   0.75 |   3 | jaccard_vs_oct     |  0.1462 |   0.1638 | 0.6683 |  13 |
+| E8_group_consistency   | False      | patient   | nan    |   1 | balanced_acc       |  0.2778 |   0.278  | 0.4981 |  13 |
+| E8_group_consistency   | False      | patient   | nan    |   3 | balanced_acc       |  0.1944 |   0.2623 | 0.6664 |  13 |
+| E8_group_consistency   | False      | oct       | nan    |   1 | balanced_acc       |  0.1667 |   0.2783 | 0.788  |  13 |
+| E8_group_consistency   | False      | oct       | nan    |   3 | balanced_acc       |  0.1667 |   0.2596 | 0.777  |  13 |
+| E8_group_consistency   | False      | fused     |   0.25 |   1 | balanced_acc       |  0.1667 |   0.2805 | 0.7903 |  13 |
+| E8_group_consistency   | False      | fused     |   0.25 |   3 | balanced_acc       |  0.1667 |   0.2603 | 0.7832 |  13 |
+| E7_neighbour_agreement | False      | fused     |   0.25 |   3 | jaccard_vs_patient |  0.3154 |   0.1641 | 0.003  |  13 |
+| E7_neighbour_agreement | False      | fused     |   0.25 |   3 | jaccard_vs_oct     |  0.9231 |   0.1641 | 0.0001 |  13 |
+| E8_group_consistency   | False      | fused_cca |   0.25 |   1 | balanced_acc       |  0.0556 |   0.2769 | 0.9874 |  13 |
+| E8_group_consistency   | False      | fused_cca |   0.25 |   3 | balanced_acc       |  0.1667 |   0.2609 | 0.7956 |  13 |
+| E7_neighbour_agreement | False      | fused_cca |   0.25 |   3 | jaccard_vs_patient |  0.3615 |   0.1646 | 0.0003 |  13 |
+| E7_neighbour_agreement | False      | fused_cca |   0.25 |   3 | jaccard_vs_oct     |  0.5692 |   0.1638 | 0.0001 |  13 |
+| E8_group_consistency   | False      | fused     |   0.5  |   1 | balanced_acc       |  0.0556 |   0.275  | 0.9797 |  13 |
+| E8_group_consistency   | False      | fused     |   0.5  |   3 | balanced_acc       |  0.0556 |   0.2611 | 0.9801 |  13 |
+| E7_neighbour_agreement | False      | fused     |   0.5  |   3 | jaccard_vs_patient |  0.5077 |   0.1641 | 0.0001 |  13 |
+| E7_neighbour_agreement | False      | fused     |   0.5  |   3 | jaccard_vs_oct     |  0.6615 |   0.1642 | 0.0001 |  13 |
+| E8_group_consistency   | False      | fused_cca |   0.5  |   1 | balanced_acc       |  0.1667 |   0.2763 | 0.8277 |  13 |
+| E8_group_consistency   | False      | fused_cca |   0.5  |   3 | balanced_acc       |  0.2222 |   0.2614 | 0.6384 |  13 |
+| E7_neighbour_agreement | False      | fused_cca |   0.5  |   3 | jaccard_vs_patient |  0.4615 |   0.1637 | 0.0001 |  13 |
+| E7_neighbour_agreement | False      | fused_cca |   0.5  |   3 | jaccard_vs_oct     |  0.3    |   0.1635 | 0.0045 |  13 |
+| E8_group_consistency   | False      | fused     |   0.75 |   1 | balanced_acc       |  0.1944 |   0.2768 | 0.7058 |  13 |
+| E8_group_consistency   | False      | fused     |   0.75 |   3 | balanced_acc       |  0.25   |   0.2595 | 0.5049 |  13 |
+| E7_neighbour_agreement | False      | fused     |   0.75 |   3 | jaccard_vs_patient |  0.9231 |   0.1644 | 0.0001 |  13 |
+| E7_neighbour_agreement | False      | fused     |   0.75 |   3 | jaccard_vs_oct     |  0.3154 |   0.1634 | 0.0032 |  13 |
+| E8_group_consistency   | False      | fused_cca |   0.75 |   1 | balanced_acc       |  0.2222 |   0.2782 | 0.665  |  13 |
+| E8_group_consistency   | False      | fused_cca |   0.75 |   3 | balanced_acc       |  0.2222 |   0.2633 | 0.6432 |  13 |
+| E7_neighbour_agreement | False      | fused_cca |   0.75 |   3 | jaccard_vs_patient |  0.4077 |   0.1641 | 0.0002 |  13 |
+| E7_neighbour_agreement | False      | fused_cca |   0.75 |   3 | jaccard_vs_oct     |  0.1923 |   0.1642 | 0.2807 |  13 |

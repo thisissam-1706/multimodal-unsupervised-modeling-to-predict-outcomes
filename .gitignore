@@ -8,3 +8,4 @@ handoff/v*/
 *.parquet
 .venv/
 Claude outputs/
+.env

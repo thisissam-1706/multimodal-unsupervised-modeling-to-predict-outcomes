@@ -1,0 +1,101 @@
+\documentclass[border=8mm]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\renewcommand{\familydefault}{\sfdefault}
+
+\definecolor{octc}{HTML}{1F6FB2}
+\definecolor{patc}{HTML}{2E8B57}
+\definecolor{fusc}{HTML}{8E44AD}
+\definecolor{evlc}{HTML}{C0392B}
+\definecolor{grayc}{HTML}{5D6D7E}
+
+\tikzset{
+  box/.style={draw, rounded corners=3pt, align=center, font=\small, inner sep=4pt, minimum height=19mm, text width=36mm, line width=0.8pt},
+  oct/.style={box, draw=octc, fill=octc!8},
+  pat/.style={box, draw=patc, fill=patc!8},
+  fus/.style={box, draw=fusc, fill=fusc!8, text width=44mm},
+  evl/.style={box, draw=evlc, fill=evlc!7, text width=44mm},
+  dat/.style={box, draw=grayc, fill=grayc!8},
+  arr/.style={-{Stealth[length=2.6mm]}, line width=0.9pt, draw=black!70},
+  outlbl/.style={font=\footnotesize, text=grayc},
+  lane/.style={draw=#1, dashed, rounded corners=6pt, line width=0.6pt, inner sep=5mm},
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=9mm and 8mm]
+
+% title
+\node[font=\LARGE\bfseries, anchor=west] at (-1.9,3.4) {OCT + patient-data representation: one full run};
+\node[font=\normalsize, text=grayc, anchor=west] at (-1.9,2.6) {AI-READI SEM 7 Mini Project \quad\textbullet\quad scripts in \texttt{modeling/oct/} \quad\textbullet\quad run order top to bottom, left to right};
+
+% ---------------- OCT lane ----------------
+\node[dat] (o0) at (0,0) {\textbf{Part\_2 DICOMs}\\324 volumes, 8.8\,GB\\4 devices, both eyes\\13 people};
+\node[oct, right=of o0] (o1) {\textbf{1\,\,catalog.py}\\id, device, eye,\\protocol $\to$ region,\\shape, QC};
+\node[oct, right=of o1] (o2) {\textbf{2\,\,preprocess}\\$\le$128 B-scans/volume\\clip 1--99\%, 224$^2$\\3-ch, ImageNet norm};
+\node[oct, right=of o2] (o3) {\textbf{3\,\,extract.py}\\RETFound ViT-L/16\\frozen, fp16, GPU\\mean patch token};
+\node[oct, right=of o3] (o4) {\textbf{4\,\,aggregate.py}\\B-scan $\to$ volume\\$\to$ eye $\to$ person\\(means)};
+\node[oct, right=of o4] (o5) {\textbf{harmoniser}\\raw / device-centred /\\InfoNCE projection\\fitted leave-one-out};
+\foreach \a/\b in {o0/o1,o1/o2,o2/o3,o3/o4,o4/o5} \draw[arr] (\a) -- (\b);
+\node[outlbl, below=1mm of o1] {catalog.csv, catalog\_summary.md};
+\node[outlbl, below=1mm of o3] {bscan\_\{device\}.parquet (1024-d)};
+\node[outlbl, below=1mm of o4] {volume / eye / person.parquet};
+\node[font=\footnotesize\bfseries, text=octc, below=1mm of o5] {$z_{\text{oct}}$};
+\begin{scope}[on background layer]
+  \node[lane=octc, fit=(o0)(o5)(o1)] (L1) {};
+\end{scope}
+\node[font=\large\bfseries, text=octc, anchor=south west] at (L1.north west) {OCT branch};
+
+% ---------------- patient lane ----------------
+\node[dat, below=42mm of o0] (p0) {\textbf{features.csv}\\1,067 people\\79 features\\train / val / test};
+\node[pat, right=of p0] (p1) {\textbf{train rows only}\\747 rows\\used for every fit\\no labels};
+\node[pat, right=of p1] (p2) {\textbf{featuriser}\\clinical + survey scores\\impute, scale,\\missing indicators: 80};
+\node[pat, right=of p2] (p3) {\textbf{5\,\,SCARF}\\MLP 80$\to$128$\to$128$\to$64\\60\% corruption\\contrastive, 300 ep.};
+\node[pat, right=of p3] (p4) {\textbf{clinical\_embed.py}\\embed the 13\\(and all 1,067)};
+\node[pat, right=of p4] (p5) {\textbf{glycemic ablation}\\same, without\\HbA1c and glucose\\(76 inputs)};
+\foreach \a/\b in {p0/p1,p1/p2,p2/p3,p3/p4,p4/p5} \draw[arr] (\a) -- (\b);
+\node[outlbl, below=1mm of p4] {clinical.parquet};
+\node[font=\footnotesize\bfseries, text=patc, below=1mm of p5] {$z_{\text{patient}}$ (64-d)};
+\begin{scope}[on background layer]
+  \node[lane=patc, fit=(p0)(p5)] (L2) {};
+\end{scope}
+\node[font=\large\bfseries, text=patc, anchor=south west] at (L2.north west) {Patient branch};
+
+% ---------------- evaluation + fusion column ----------------
+\coordinate (mid) at ($(o5.east)!0.5!(p5.east)$);
+\node[evl, right=22mm of o5] (e1) {\textbf{6\,\,eval\_oct.py}\\E1 cross-device retrieval\\E2 other-eye retrieval\\E3 device leakage};
+\node[evl, right=22mm of mid] (e4) {\textbf{7\,\,eval\_crossmodal.py}\\E4 RSA (Mantel)\\E5 OCT$\to$patient retrieval\\E6 OCT$\to$age, BMI, HbA1c};
+\node[fus, right=22mm of p5] (f) {\textbf{8\,\,fuse.py}\\$[\,w\hat z_p,\,(1{-}w)\hat z_o,\,m\,]$\\$w\in\{.25,.5,.75\}$\\+ CCA variant (LOPO)};
+\node[evl, right=12mm of f, text width=36mm] (e7) {\textbf{8\,\,eval\_fused.py}\\E7 neighbour agreement\\E8 same-group proximity\\E9 sensitivity runs};
+\node[dat, right=12mm of e4] (rep) {\textbf{9\,\,report\_tables.py}\\tables + figures\\$\to$ report section};
+\node[dat, below=10mm of f, text width=44mm, minimum height=14mm] (all) {\textbf{fused\_all.parquet}\\all 1,067 people; OCT slot $=0$\\and $m=0$ when no OCT};
+
+\draw[arr, draw=octc] (o5.east) -- (e1.west);
+\draw[arr, draw=octc] (o5.east) -- (e4.west);
+\draw[arr, draw=octc] (o5.east) -- (f.west);
+\draw[arr, draw=patc] (p5.east) -- (e4.west);
+\draw[arr, draw=patc] (p5.east) -- (f.west);
+\draw[arr, dashed, draw=evlc] (e1.south) -- node[left, font=\footnotesize, text=evlc, align=right]{chooses OCT\\variant (E1 MRR)} (e4.north);
+\draw[arr] (f) -- (e7);
+\draw[arr] (f) -- (all);
+\draw[arr] (e4) -- (rep);
+\draw[arr] (e7) -- (rep);
+\draw[arr] (e1.east) -- ++(6mm,0) |- (rep.west);
+
+\begin{scope}[on background layer]
+  \node[lane=evlc, fit=(e1)(e4)(f)(e7)(rep)(all)] (L3) {};
+\end{scope}
+\node[font=\large\bfseries, text=evlc, anchor=south west] at (L3.north west) {Fusion and evaluation};
+
+% ---------------- rules ----------------
+\node[draw=black!40, rounded corners=4pt, align=left, font=\normalsize, inner sep=5mm, anchor=north west, text width=330mm] at ($(L2.south west |- L3.south)+(0,-8mm)$) {%
+\textbf{Rules for every run.}\quad Nothing is fitted on test rows; the patient encoder is fitted on the 747 train rows only.\quad
+IDs, split, device and file names are join keys, never model inputs.\quad
+Every learned step in evaluation (harmoniser, PCA, CCA, ridge) is refitted 13 times, each time without the person being scored (leave-one-person-out).\quad
+Every metric is reported with its chance level and a permutation p-value (10,000 shuffles).\quad
+13 people have OCT, so all OCT results are exploratory.};
+
+\end{tikzpicture}
+\end{document}

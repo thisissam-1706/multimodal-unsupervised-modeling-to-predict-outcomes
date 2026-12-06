@@ -1,0 +1,68 @@
+# All paths and tunables for modeling/oct. Scripts read this; nothing is hard-coded elsewhere.
+paths:
+  repo: "/home/sampadram/Sampadram/IITH/SEM 7/Mini Project/ai_readi_clinical"
+  oct_root: "/home/sampadram/Sampadram/IITH/SEM 7/Mini Project/Part_2/retinal_oct/structural_oct/"
+  features_csv: "handoff/v2/features.csv"       # relative to repo
+  feature_schema: "handoff/v2/feature_schema.json"
+  outputs: "modeling/oct/outputs"               # relative to repo
+
+# protocol token (file-name token between device and laterality) -> region. Unknown => hard error.
+protocol_region:
+  ppol_mac_hr: macula
+  onh_rc_hr: onh
+  3d_macula: macula
+  3d_wide: wide
+  macula_6x6: macula
+  3d_radial: radial
+  macula_12x12: macula
+  mac_oct: macula
+  disc_oct: onh
+  macula_6x6_octa: macula
+  disc_6x6_octa: onh
+
+# device folder -> substrings expected (lowercase) in DICOM Manufacturer + ManufacturerModelName
+device_manufacturer:
+  heidelberg_spectralis: [heidelberg, spectralis]
+  topcon_maestro2: [topcon, maestro]
+  topcon_triton: [topcon, triton]
+  zeiss_cirrus: [zeiss, cirrus]
+
+qc:
+  near_black_mean: 2.0        # frame mean intensity below this (0-255) counts as near-black
+  max_near_black_frac: 0.5    # volume fails QC above this fraction
+
+preprocess:
+  size: 224
+  max_frames: 128             # volumes with more frames are subsampled evenly to this many
+  clip_percentiles: [1, 99]
+  imagenet_mean: [0.485, 0.456, 0.406]
+  imagenet_std: [0.229, 0.224, 0.225]
+  retina_crop: false          # hook for a later optional crop; off by default
+
+weights:
+  repo_id: "YukunZhou/RETFound_mae_natureOCT"
+  filename: "RETFound_mae_natureOCT.pth"
+  model_name: "vit_large_patch16_224"
+
+extract:
+  seed: 0
+  save_cls: true
+  initial_batch_size: 64
+
+aggregate:
+  primary_region: macula
+  secondary_region: onh
+
+clinical:
+  feature_set: C_clinical_survey_scores
+  encoder: scarf              # modeling/src/scarf.py encoder, config modeling/configs/scarf.yaml
+  seed: 0
+
+eval:
+  seed: 0
+  n_perm: 10000
+  proj_dim: 256
+  proj_epochs: 200
+  fusion_weights: [0.25, 0.5, 0.75]
+  pca_k: [2, 3, 5]
+  age_features: [age, bmi, hba1c, sys_bp_1, hdl]

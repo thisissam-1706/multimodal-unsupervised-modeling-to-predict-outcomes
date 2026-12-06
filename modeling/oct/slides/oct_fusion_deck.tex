@@ -1,0 +1,403 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme[progressbar=frametitle,numbering=fraction]{metropolis}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+
+\definecolor{octc}{HTML}{1F6FB2}
+\definecolor{patc}{HTML}{2E8B57}
+\definecolor{fusc}{HTML}{8E44AD}
+\definecolor{evlc}{HTML}{C0392B}
+\definecolor{grayc}{HTML}{5D6D7E}
+\setbeamercolor{frametitle}{bg=black!85}
+\setbeamercolor{progress bar}{fg=octc}
+\setbeamercolor{alerted text}{fg=evlc}
+
+\tikzset{
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, inner sep=3pt, minimum height=8mm, line width=0.6pt},
+  oct/.style={box, draw=octc, fill=octc!8, text width=#1},
+  pat/.style={box, draw=patc, fill=patc!8, text width=#1},
+  fus/.style={box, draw=fusc, fill=fusc!8, text width=#1},
+  evl/.style={box, draw=evlc, fill=evlc!7, text width=#1},
+  dat/.style={box, draw=grayc, fill=grayc!8, text width=#1},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.7pt, draw=black!70},
+  lane/.style={font=\footnotesize\bfseries, anchor=west},
+}
+
+\title{Fusing Retinal OCT and Patient Data}
+\subtitle{A joint representation for AI-READI participants}
+\author{SEM 7 Mini Project}
+\institute{IIT Hyderabad}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+% ------------------------------------------------------------------
+\begin{frame}{The question}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\textbf{Can a retinal scan and a patient's clinical record be combined into one representation that captures more than either alone?}
+
+\vspace{1em}
+\begin{itemize}
+  \item The retina is the one place where blood vessels and nerve tissue can be imaged directly and without surgery.
+  \item Optical coherence tomography (OCT) gives a 3D, micrometre-scale view of the retinal layers.
+  \item AI-READI links OCT with clinical measurements, labs, surveys and demographics for the same people.
+\end{itemize}
+\column{0.42\textwidth}
+\begin{block}{What we build}
+\begin{enumerate}
+  \item An OCT encoder (pretrained, frozen)
+  \item A patient-data encoder (self-supervised)
+  \item A fused representation of both
+  \item An evaluation of the representation itself
+\end{enumerate}
+\end{block}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Data available now}
+\small
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Patient data} (\texttt{handoff/v2/features.csv})
+\begin{itemize}
+  \item 1,067 participants, one row each
+  \item 79 features: body measures, vitals, labs, age, survey / SDOH
+  \item Fixed split: 747 train / 160 val / 160 test
+\end{itemize}
+
+\vspace{0.4em}
+\textbf{Retinal OCT} (\texttt{Part\_2})
+\begin{itemize}
+  \item 13 participants, 324 volumes, 8.8\,GB, both eyes
+  \item All 13 are train (11) or val (2); none in test
+\end{itemize}
+\column{0.5\textwidth}
+\centering
+\footnotesize
+\begin{tabular}{lrr}
+\toprule
+OCT device & people & B-scans / volume\\
+\midrule
+Heidelberg Spectralis & 12 & 27--61\\
+Topcon Maestro2 & 13 & 128\\
+Topcon Triton & 13 & 320--512\\
+Zeiss Cirrus & 13 & 128\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.8em}
+\begin{alertblock}{Scale}
+Only 13 people have OCT. Every OCT result is exploratory and is reported with its chance level and a permutation p-value.
+\end{alertblock}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{One eye, four machines}
+\centering
+\includegraphics[width=\textwidth]{figs/oct_devices_1052.png}
+
+\vspace{0.3em}
+\small Participant 1052, left eye, macula, middle B-scan from each device. The anatomy is the same; brightness, noise, crop and resolution are not.\\
+\alert{The representation has to describe the eye, not the machine.}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Approach at a glance}
+\centering
+\resizebox{\textwidth}{!}{\begin{tikzpicture}[node distance=5mm and 7mm]
+  \node[dat=24mm] (octd) {OCT volumes\\\tiny 324 DICOMs, 13 people};
+  \node[oct=26mm, right=of octd] (ret) {RETFound ViT-L/16\\\tiny frozen, per B-scan};
+  \node[oct=24mm, right=of ret] (agg) {Average \&\\harmonise\\\tiny B-scan $\to$ person};
+  \node[dat=24mm, below=12mm of octd] (patd) {Patient table\\\tiny 1,067 people, 79 features};
+  \node[pat=26mm, right=of patd] (scarf) {SCARF encoder\\\tiny trained on 747 train rows};
+  \node[pat=24mm, right=of scarf] (zp) {$z_{\text{patient}}$\\\tiny 64-d};
+  \node[fus=22mm, right=12mm of $(agg)!0.5!(zp)$] (fuse) {Fusion\\\tiny weighted concat\\\tiny + CCA variant};
+  \node[evl=22mm, right=of fuse] (eval) {Evaluation\\\tiny E1--E9, LOPO,\\\tiny permutation tests};
+  \draw[arr] (octd) -- (ret); \draw[arr] (ret) -- (agg);
+  \draw[arr] (patd) -- (scarf); \draw[arr] (scarf) -- (zp);
+  \draw[arr] (agg.east) -- (fuse); \draw[arr] (zp.east) -- (fuse);
+  \draw[arr] (fuse) -- (eval);
+  \node[above=1mm of agg, font=\tiny, text=octc] {$z_{\text{oct}}$, 1024-d};
+\end{tikzpicture}}
+
+\vspace{1em}
+\begin{columns}[T]
+\column{0.32\textwidth}\footnotesize\textcolor{octc}{\textbf{OCT branch}}\\ A large model pretrained on retinal OCT turns every B-scan into a vector. No training on our 13 people.
+\column{0.32\textwidth}\footnotesize\textcolor{patc}{\textbf{Patient branch}}\\ A small network learns a 64-d summary of the clinical record without using labels.
+\column{0.32\textwidth}\footnotesize\textcolor{fusc}{\textbf{Fusion}}\\ Both vectors go into one shared vector, with a flag saying whether OCT exists.
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Full run, step by step: OCT branch}
+\centering
+\begin{tikzpicture}[node distance=6mm and 7mm, every node/.append style={font=\footnotesize}]
+  \tikzset{b/.style={oct=34mm, font=\footnotesize, minimum height=17mm}}
+  \node[dat=34mm, font=\footnotesize, minimum height=17mm] (o0) {\textbf{Part\_2 DICOMs}\\324 volumes, 4 devices,\\both eyes, 13 people};
+  \node[b, right=of o0] (o1) {\textbf{catalog.py}\\id, device, eye, protocol,\\region, shape, QC checks};
+  \node[b, right=of o1] (o2) {\textbf{preprocess}\\$\le$128 B-scans per volume\\clip 1--99\%, 224$\times$224,\\3-ch, ImageNet norm};
+  \node[b, below=10mm of o2] (o3) {\textbf{extract.py}\\RETFound ViT-L/16, frozen\\fp16 on GPU\\mean patch token, 1024-d};
+  \node[b, left=of o3] (o4) {\textbf{aggregate.py}\\B-scan $\to$ volume $\to$\\eye $\to$ person\\(mean at each level)};
+  \node[b, left=of o4] (o5) {\textbf{harmoniser}\\raw / device-centred /\\learned projection\\fitted leave-one-out};
+  \draw[arr] (o0) -- (o1); \draw[arr] (o1) -- (o2); \draw[arr] (o2) -- (o3); \draw[arr] (o3) -- (o4); \draw[arr] (o4) -- (o5);
+  \node[font=\scriptsize, text=grayc, above=0.5mm of o1] {$\to$ catalog.csv};
+  \node[font=\scriptsize, text=grayc, below=0.5mm of o3] {$\to$ bscan\_\{device\}.parquet};
+  \node[font=\scriptsize, text=grayc, below=0.5mm of o4] {$\to$ volume / eye / person.parquet};
+  \node[font=\scriptsize, text=octc, below=0.5mm of o5] {$\to$ $z_{\text{oct}}$};
+\end{tikzpicture}
+
+\vspace{0.5em}
+\footnotesize Device, file names and IDs are used to group and join scans, never as model inputs.
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Full run, step by step: patient branch}
+\centering
+\begin{tikzpicture}[node distance=6mm and 7mm]
+  \tikzset{b/.style={pat=34mm, font=\footnotesize, minimum height=17mm}}
+  \node[dat=34mm, font=\footnotesize, minimum height=17mm] (p0) {\textbf{features.csv}\\1,067 people $\times$ 79\\train / val / test split};
+  \node[b, right=of p0] (p1) {\textbf{train rows only}\\747 rows used\\for every fit};
+  \node[b, right=of p1] (p2) {\textbf{featuriser}\\clinical + survey scores\\impute, scale, missing\\indicators $\to$ 80 inputs};
+  \node[b, below=10mm of p2] (p3) {\textbf{SCARF pretraining}\\MLP 80$\to$128$\to$128$\to$64\\60\% feature corruption\\contrastive, 300 epochs};
+  \node[b, left=of p3] (p4) {\textbf{clinical\_embed.py}\\embed the 13 OCT people\\(and all 1,067 for\\fused\_all.parquet)};
+  \node[b, left=of p4] (p5) {\textbf{glycemic ablation}\\same pipeline without\\HbA1c and glucose\\(76 inputs)};
+  \draw[arr] (p0) -- (p1); \draw[arr] (p1) -- (p2); \draw[arr] (p2) -- (p3); \draw[arr] (p3) -- (p4); \draw[arr] (p4) -- (p5);
+  \node[font=\scriptsize, text=patc, below=0.5mm of p4] {$\to$ $z_{\text{patient}}$ (64-d)};
+  \node[font=\scriptsize, text=grayc, below=0.5mm of p5] {$\to$ clinical.parquet};
+\end{tikzpicture}
+
+\vspace{0.5em}
+\footnotesize Val and test rows are only passed through the trained encoder; nothing is fitted on them. No labels are used.
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Full run, step by step: fusion and evaluation}
+\centering
+\begin{tikzpicture}[every node/.append style={font=\footnotesize}]
+  \tikzset{bb/.style={minimum height=13mm, font=\footnotesize}}
+  \node[oct=30mm, bb] (zo) at (0,1.1) {$z_{\text{oct}}$\\harmonised, per person};
+  \node[pat=30mm, bb] (zp) at (0,-1.1) {$z_{\text{patient}}$\\with / without glycemic};
+  \node[evl=40mm, bb] (e1) at (4.9,2.25) {\textbf{eval\_oct.py}\\E1--E3: does $z_{\text{oct}}$ describe\\the eye, not the device?};
+  \node[evl=40mm, bb] (e4) at (4.9,0) {\textbf{eval\_crossmodal.py}\\E4--E6: do OCT and patient\\data agree?};
+  \node[fus=40mm, bb] (f) at (4.9,-2.25) {\textbf{fuse.py}\\$[\,w\hat z_{\text{patient}},\,(1{-}w)\hat z_{\text{oct}},\,m\,]$\\+ CCA-aligned variant};
+  \node[evl=36mm, bb] (e7) at (9.7,-2.25) {\textbf{eval\_fused.py}\\E7--E9: fused vs\\single modality};
+  \node[dat=36mm, bb] (rep) at (9.7,1.2) {\textbf{report\_tables.py}\\tables + figures\\from result CSVs};
+  \node[dat=36mm, bb] (all) at (9.7,-0.75) {\textbf{fused\_all.parquet}\\all 1,067 people,\\OCT mask $m$};
+  \draw[arr] (zo.east) -- (e1.west);
+  \draw[arr] (zo.east) -- (e4.west); \draw[arr] (zp.east) -- (e4.west);
+  \draw[arr] (zo.east) -- (f.west); \draw[arr] (zp.east) -- (f.west);
+  \draw[arr] (f.east) -- (e7.west); \draw[arr] (f.north east) -- (all.south west);
+  \draw[arr] (e1.east) -- (rep.west); \draw[arr] (e4.east) -- (rep.west);
+  \draw[arr] (e7.east) -- ++(4mm,0) |- (rep.east);
+  \draw[arr, dashed, draw=evlc] (e1.south) -- node[right, font=\scriptsize, text=evlc]{picks OCT variant} (e4.north);
+\end{tikzpicture}
+
+\vspace{0.1em}
+\footnotesize Every learned step in evaluation (harmoniser, PCA, CCA, ridge) is refitted 13 times, each time without the person being scored.
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{OCT branch in detail}
+\small
+\begin{columns}[T]
+\column{0.48\textwidth}
+\textbf{Preprocessing, per B-scan}
+\begin{enumerate}\footnotesize
+  \item Clip to the 1st--99th intensity percentile of the volume, scale to $[0,1]$
+  \item Resize to $224\times224$, copy to 3 channels
+  \item Normalise with ImageNet mean and std (as RETFound expects)
+  \item Volumes over 128 B-scans: keep 128 evenly spaced ones
+\end{enumerate}
+\textbf{Averaging up}\\[0.2em]
+\footnotesize B-scan (1024-d) $\to$ volume $\to$ eye per device $\to$ person, a mean at each step. Primary region: macula (every device has it); optic nerve head is secondary.
+\column{0.48\textwidth}
+\textbf{Encoder: RETFound}\\
+{\footnotesize Zhou et al., \emph{Nature} 2023}
+\begin{itemize}\footnotesize
+  \item ViT-Large/16, pretrained by masked autoencoding on unlabelled retinal OCT
+  \item Used frozen, fp16, on a 4\,GB laptop GPU
+  \item Embedding = mean of the 196 patch tokens: 1024-d per B-scan
+\end{itemize}
+\textbf{Why frozen?}\\[0.2em]
+\footnotesize With 13 people, fine-tuning a 300M-parameter model would only memorise them. The pretrained encoder brings what it learned from far larger OCT collections.
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Removing the device signature}
+Three versions of $z_{\text{oct}}$ are compared; each is fitted on 12 people and applied to the 13th.
+
+\vspace{0.6em}
+\begin{columns}[T]
+\column{0.31\textwidth}
+\begin{block}{Raw}
+\small RETFound vector, L2-normalised. Baseline.
+\end{block}
+\column{0.31\textwidth}
+\begin{block}{Device-centred}
+\small Subtract each device's mean vector, then L2-normalise. Removes a constant per-machine offset.
+\end{block}
+\column{0.33\textwidth}
+\begin{block}{Learned projection}
+\small Linear map to 256-d trained with a contrastive (InfoNCE) loss:
+\begin{itemize}\footnotesize
+  \item positive: same eye, other device
+  \item negatives: other people
+\end{itemize}
+\end{block}
+\end{columns}
+
+\vspace{0.8em}
+\small The 13 people give about 100 eye-per-device vectors and roughly 150 cross-device pairs of the same eye: enough for a small linear map, not for an image model.\\[0.3em]
+\alert{The variant with the best cross-device retrieval (E1) is carried forward. That choice is made on the same 13 people, and the report says so.}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Patient branch in detail}
+\begin{columns}[T]
+\column{0.52\textwidth}
+\textbf{Inputs (80 after featurising)}
+\begin{itemize}\small
+  \item Anthropometry, blood pressure, pulse
+  \item HbA1c, glucose, lipids, renal and other labs
+  \item Age; survey scores for food security, access to care, neighbourhood, diet; education, marital status
+  \item Train-only median imputation, scaling and missing-value indicators
+\end{itemize}
+\textbf{Excluded:} identifiers, site, diagnosis and medication fields, anything recorded after the study visit.
+\column{0.45\textwidth}
+\textbf{SCARF} (Bahri et al., ICLR 2022)
+\begin{itemize}\small
+  \item Corrupt 60\% of feature groups by sampling from other rows
+  \item Train the encoder so a row and its corrupted copy end up close, and other rows far apart
+  \item Encoder: MLP $80\to128\to128\to64$
+  \item Trained on the 747 train rows only, no labels
+\end{itemize}
+\textbf{Ablation:} a second encoder without HbA1c and glucose (76 inputs), since those two are closest to how diabetes status is defined.
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Fusion}
+\small
+\begin{columns}[T]
+\column{0.55\textwidth}
+\textbf{Weighted concatenation}
+\[
+z_{\text{fused}} = \big[\; w\,\hat z_{\text{patient}} \;,\; (1-w)\,\hat z_{\text{oct}} \;,\; m \;\big]
+\]
+\begin{itemize}
+  \item $\hat z$: each part L2-normalised, so neither dominates by scale
+  \item $w \in \{0.25, 0.5, 0.75\}$: all reported, none picked by results
+  \item $m = 1$ if OCT exists, else $0$; the OCT slot is then zeros. The same function covers all 1,067 people.
+\end{itemize}
+
+\textbf{CCA-aligned variant}: PCA to 3 components per modality, then CCA to the 2 directions in which OCT and patient data vary together. Fitted on 12 people, applied to the 13th.
+\column{0.42\textwidth}
+\begin{block}{Why so simple?}
+\small Only 13 people have both modalities. A learned fusion network (cross-attention, gated fusion) needs many paired examples, or it memorises the 13.
+
+\vspace{0.4em}
+Concatenation plus a low-dimensional CCA are the largest fusion models these 13 pairs can support honestly. The interface (vectors + availability mask) stays the same when a larger fusion model becomes possible.
+\end{block}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{How the representation is evaluated}
+\footnotesize
+Classifying four groups from 13 people would say nothing. Each test asks a question about the representation; every number has a chance level and a permutation p-value (10,000 shuffles).
+
+\vspace{0.2em}
+\scriptsize
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{@{}llp{0.6\textwidth}@{}}
+\toprule
+ & test & question\\
+\midrule
+\textcolor{octc}{E1} & cross-device retrieval & From a scan on device A, is the same person found first among 13 on device B? (chance top-1 $=1/13$)\\
+\textcolor{octc}{E2} & other-eye retrieval & Does a left eye find the same person's right eye?\\
+\textcolor{octc}{E3} & device leakage & Can the device be predicted from the vector? (lower is better)\\
+\textcolor{fusc}{E4} & RSA & Are people who look alike in OCT also alike clinically?\\
+\textcolor{fusc}{E5} & cross-modal retrieval & From OCT alone, is the right patient record ranked first?\\
+\textcolor{fusc}{E6} & OCT $\to$ variables & Does OCT predict age, BMI, HbA1c, BP, HDL? (age = positive control)\\
+\textcolor{evlc}{E7} & neighbour agreement & In the fused space, whose neighbours dominate: OCT or patient?\\
+\textcolor{evlc}{E8} & group proximity & Do people of the same group sit closer? (not a classifier)\\
+\textcolor{evlc}{E9} & sensitivity & Repeat on the 11 train-only people and on the optic nerve region\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Results}
+\centering
+\vspace{1.5em}
+{\large To be added after the full extraction run.}
+
+\vspace{1em}
+\small
+\begin{tabular}{lccc}
+\toprule
+ & observed & chance & $p$\\
+\midrule
+E1 cross-device MRR (selected variant) & -- & -- & --\\
+E4 OCT--patient RSA ($\rho$) & -- & -- & --\\
+E5 cross-modal top-1 & -- & 0.077 & --\\
+E6 OCT $\to$ age ($\rho$) & -- & -- & --\\
+E8 group proximity, fused (bal.\ acc.) & -- & -- & --\\
+\bottomrule
+\end{tabular}
+
+\vspace{0.8em}
+\footnotesize Figures to add: PCA of eye vectors before and after harmonisation; predicted vs true age and HbA1c.
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Limitations}
+\begin{itemize}
+  \item \textbf{13 people with OCT}, none insulin-dependent. All OCT results are exploratory.
+  \item \textbf{Variant and weights examined on the same people.} The harmonisation variant is chosen on E1 over the same 13; fusion weights are all reported rather than chosen.
+  \item \textbf{2 of the 13 are validation participants.} Leave-one-out uses them; a train-only rerun (11 people) is reported alongside.
+  \item \textbf{Strong device effects.} Four machines image the same eye very differently.
+  \item \textbf{Cross-sectional data.} One visit per person: no progression, risk or outcome claims, and no ``discovered phenotypes'' from 13 points.
+\end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{What scales, and what comes next}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Built to grow}
+\begin{itemize}\small
+  \item No participant IDs, counts or device lists are hard-coded
+  \item New scans: drop them into the OCT folder and rerun the same commands
+  \item Extraction is restartable and streams one volume at a time
+  \item \texttt{fused\_all.parquet} already holds all 1,067 people, with an OCT-availability mask
+\end{itemize}
+\column{0.47\textwidth}
+\textbf{Next steps}
+\begin{enumerate}\small
+  \item Finish the full run and fill in E1--E9
+  \item Obtain OCT for many more participants from the full AI-READI release
+  \item With more pairs: fine-tune the cross-device projection, try learned fusion, and evaluate prediction on held-out people
+  \item Add fundus photographs and OCTA as further image branches
+\end{enumerate}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Appendix: one full run on one page}
+\centering
+\includegraphics[width=\textwidth]{figs/oct_fusion_flowchart.pdf}
+
+\vspace{0.3em}
+\footnotesize Full-size version: \texttt{oct\_fusion\_flowchart.pdf}
+\end{frame}
+
+\end{document}
